@@ -1,0 +1,33 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Models\Project;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+/**
+ * @extends Factory<Project>
+ */
+class ProjectFactory extends Factory
+{
+    protected $model = Project::class;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        return [
+            'user_id' => User::factory(),
+            'name' => fake()->unique()->words(2, true),
+            'color' => '#3B82F6',
+            'is_archived' => false,
+        ];
+    }
+
+    public function archived(): static
+    {
+        return $this->state(fn () => ['is_archived' => true]);
+    }
+}
