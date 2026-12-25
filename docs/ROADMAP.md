@@ -108,6 +108,7 @@ Check:
 - Seeder for local data. API error messages reviewed.
 - Mobile: empty and error states on all screens, app icon, splash, app name.
 - Basic manual test plan on one Android device and one iOS simulator (if available).
+- Backend deployment image: `Dockerfile`, `docker/render-entrypoint.sh`, `.dockerignore`, Render settings. See `ARCHITECTURE.md` section 7.
 
 Check:
 - All tests pass.
@@ -151,7 +152,7 @@ All backend phases (0 to 4) are implemented and covered by feature tests. Flutte
 | 2 | Done | Tasks CRUD, ownership 404, `completed_at` rule |
 | 3 | Done | Projects CRUD, archive flag, `tasks_count`, unique name per user, delete keeps tasks |
 | 4 | Done | Task filters, search, due range, sort, pagination (max 100) |
-| 5 | In progress | Backend verified on MySQL 8.0.46 (Docker). CI pipeline and release prep are not started. |
+| 5 | In progress | Backend verified on MySQL 8.0.46 (Docker). Deployment image for Render added. CI pipeline and release prep are not started. |
 | Mobile | Not started | Separate repo `taskflow-mobile` |
 
 Backend checks: `php artisan migrate`, `php artisan db:seed` and `php artisan test` pass on SQLite and on MySQL 8.0.46 (Docker image `mysql:8.0`, 35 tests, 231 assertions).
