@@ -88,6 +88,7 @@ All IDs are integers (BIGINT). The API treats IDs as numbers, not strings.
 | 404 | Resource does not exist or belongs to another user | `NOT_FOUND` |
 | 429 | Too many requests | `TOO_MANY_REQUESTS` |
 | 500 | Server error | `SERVER_ERROR` |
+| 405 | Method not allowed | `METHOD_NOT_ALLOWED` |
 
 Rules:
 - A resource owned by another user returns `404`, not `403`. This hides who owns what.
@@ -205,7 +206,7 @@ Updates `name` and/or `email`. Response `200` with the updated user.
 | PATCH | `/projects/{project}` | Update project | `200` project |
 | DELETE | `/projects/{project}` | Delete project | `200` null |
 
-Query filters for `GET /projects`: `is_archived` (`true`/`false`, default `false`), `search`, sort default `name asc`.
+Query filters for `GET /projects`: `is_archived` (`true`/`false`/`1`/`0`, default `false`), `search` (matches name), `sort` (`name`, `-name`, `created_at`, `-created_at`, default `name`), `page`, `per_page` (default 15, max 100).
 
 Create / update body:
 ```json
@@ -260,7 +261,12 @@ Create rules:
 - `project_id` nullable, integer; must exist and belong to the user.
 
 Update rules: same fields, all `sometimes`. On update, `due_at` may be past.
-Status rule: when `status` changes to `done` and `completed_at` is null, set `completed_at` to now (UTC). When `status` changes from `done` to another value, set `completed_at` to null. The client cannot send `completed_at`.
+Status rule: when `status` changes to `done` and `completed_at` is null, set `completed_at` to now (UTC). When `status` changes from `done` to another value, set `completed_at` to null. A task created with `status: done` also gets `completed_at` set to now. The client cannot send `completed_at`; if sent, it is ignored.
+
+Validation notes:
+- `due_to` must be after or equal to `due_from`.
+- `project_id` must be an existing project owned by the current user. Otherwise the API returns `422` with an error on `project_id`.
+- `per_page` over 100 returns `422`.
 
 ## 6. Error Response Examples
 

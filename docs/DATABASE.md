@@ -65,7 +65,7 @@ Indexes: `UNIQUE (token)`, `INDEX (tokenable_type, tokenable_id)`.
 
 Indexes:
 - `INDEX (user_id, is_archived)`
-- `UNIQUE (user_id, name)` — names are unique per user. The app lowercases or trims the name before the check.
+- `UNIQUE (user_id, name)` — names are unique per user. Laravel trims surrounding spaces before validation. On MySQL the check is case-insensitive because the column uses `utf8mb4_unicode_ci`.
 
 ### 3.4 `tasks`
 
@@ -126,6 +126,33 @@ Models cast these columns to the enums.
 ## 8. Seed Data
 
 The seeder creates one test user (`test@example.com`) with one project and five tasks for local development. Factories exist for `User`, `Project`, and `Task` for tests.
+
+## 8.1 Implementation Notes
+
+- Migrations added: `2025_12_25_000001_create_personal_access_tokens_table`, `2025_12_25_000002_create_projects_table`, `2025_12_25_000003_create_tasks_table`.
+- Helpers: `AuthService::login` returns the same error for an unknown email and a wrong password.
+
+### MySQL 8 verification
+
+- Verified on MySQL 8.0.46 (Docker image `mysql:8.0`): all 6 migrations run, the seeder runs, and all 35 tests (231 assertions) pass.
+- No migration or query changes were needed for MySQL. The schema matches this document: InnoDB tables, `utf8mb4` / `utf8mb4_unicode_ci`, the listed indexes, `tasks.user_id` and `projects.user_id` cascade on delete, and `tasks.project_id` sets null on project delete.
+- The seeder test user gets password `password` as expected. Project names are unique per user without regard to letter case on MySQL, because of the column collation. On SQLite the same check is case-sensitive. MySQL is the target database.
+- The default `.env` keeps SQLite for local work. `.env.example` holds the MySQL settings.
+- `phpunit.xml` defaults to SQLite in-memory. To run the tests on MySQL, pass MySQL values as environment variables. They override `phpunit.xml`:
+
+```bash
+docker run -d --name taskflow-mysql \
+  -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=taskflow \
+  -p 127.0.0.1:3306:3306 mysql:8.0
+docker exec taskflow-mysql mysql -uroot -proot \
+  -e "CREATE DATABASE IF NOT EXISTS taskflow_testing"
+
+DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 \
+DB_DATABASE=taskflow_testing DB_USERNAME=root DB_PASSWORD=root \
+php artisan test
+```
+
+- To run migrations and seed data on MySQL, use the same `DB_*` variables with `DB_DATABASE=taskflow` and run `php artisan migrate --force` and `php artisan db:seed --force`.
 
 ## 9. Future Tables (Not in MVP)
 

@@ -139,3 +139,20 @@ Check:
 ## Approval Gate
 
 Decided: mobile app in a separate repo, Projects in the MVP. Reply with approval and answers to the remaining open questions in `ARCHITECTURE.md` before Phase 0 starts.
+
+## Implementation Status (Backend)
+
+All backend phases (0 to 4) are implemented and covered by feature tests. Flutter is not implemented yet.
+
+| Phase | Backend status | Notes |
+|-------|----------------|-------|
+| 0 | Done | Sanctum 4.5, `/api/v1` routes, `ApiResponse` envelope, `ApiExceptionRenderer`, UTC time zone, health test |
+| 1 | Done | Register, login, logout, get and update profile, rate limit `auth` (10/min) |
+| 2 | Done | Tasks CRUD, ownership 404, `completed_at` rule |
+| 3 | Done | Projects CRUD, archive flag, `tasks_count`, unique name per user, delete keeps tasks |
+| 4 | Done | Task filters, search, due range, sort, pagination (max 100) |
+| 5 | In progress | Backend verified on MySQL 8.0.46 (Docker). CI pipeline and release prep are not started. |
+| Mobile | Not started | Separate repo `taskflow-mobile` |
+
+Backend checks: `php artisan migrate`, `php artisan db:seed` and `php artisan test` pass on SQLite and on MySQL 8.0.46 (Docker image `mysql:8.0`, 35 tests, 231 assertions).
+MySQL run steps are in `DATABASE.md` section 8.1. CI on MySQL is not set up yet.

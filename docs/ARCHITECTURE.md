@@ -50,6 +50,8 @@ Decision: Projects are in the MVP. The mobile app lives in its own repo.
 
 ### 3.1 Layers
 
+Implemented files live in the folders listed in 3.2. Each controller is thin, each service holds the business rules, and `ApiExceptionRenderer` builds every API error.
+
 ```
 Request -> Route -> Middleware (auth:sanctum, throttle)
         -> FormRequest (validation)
@@ -121,15 +123,16 @@ app/
 
 - Pest (already in `composer.json`).
 - Feature tests per endpoint: happy path, validation failure, unauthenticated, cross-user access.
-- `RefreshDatabase` with SQLite in-memory for unit speed, MySQL in CI for parity.
+- `RefreshDatabase` with SQLite in-memory by default, and MySQL 8 for parity. The full suite passes on both. See `DATABASE.md` section 8.1 for the MySQL command.
 
-### 3.8 Target Version Mismatch
+### 3.8 Target Version Decision
 
-The current skeleton is Laravel 13 with SQLite. The requested stack is Laravel 12 with MySQL. This point is still open. Options:
-- A: Install Laravel 12 in the backend folder and set MySQL in `.env`.
-- B: Keep the current Laravel 13 skeleton and set MySQL, and document the version difference.
+The repo started as a Laravel 13 skeleton with SQLite. The implementation keeps the Laravel 13 skeleton and adds Sanctum 4.5, which supports Laravel 13. This avoids a full framework downgrade.
 
-This needs your decision before Phase 1.
+Database:
+- MySQL 8 is the target. `.env.example` holds the MySQL settings.
+- Verified on MySQL 8.0.46 in Docker: all migrations, the seeder, and the full test suite pass with no MySQL-specific code changes.
+- SQLite stays the default in `.env` and `phpunit.xml` for quick local runs. Set the `DB_*` values to MySQL to run the API or the tests on MySQL. CI on MySQL is not set up yet.
 
 ## 4. Flutter Architecture
 
@@ -258,7 +261,9 @@ Decided:
 - Mobile app location: separate repo (`taskflow-mobile`).
 - Projects: in the MVP.
 
-Still open:
-1. Backend target: install Laravel 12 (option A) or stay on the current Laravel 13 skeleton (option B)? Both use MySQL.
-2. Codegen in Flutter: plain models or `freezed` + `json_serializable`?
-3. Should tasks use a separate complete endpoint (for example `PATCH /tasks/{id}/complete`), or is `status` in `PATCH /tasks/{id}` enough? The current spec uses `status`.
+Decided during implementation:
+- Backend: keep the Laravel 13 skeleton, add the MySQL target settings, keep SQLite as the local default, and verify the MySQL 8 target in Docker.
+- Task completion: use `status` in `PATCH /tasks/{id}`. No separate complete endpoint.
+
+Still open (Flutter phase):
+1. Codegen in Flutter: plain models or `freezed` + `json_serializable`?
