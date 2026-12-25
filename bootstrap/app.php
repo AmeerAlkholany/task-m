@@ -14,7 +14,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // The API runs behind a reverse proxy (for example Render) that sets
+        // X-Forwarded-For. Trust it so $request->ip() returns the real client
+        // IP (used by the auth rate limiter) and URLs use HTTPS.
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

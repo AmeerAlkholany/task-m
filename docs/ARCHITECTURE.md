@@ -249,11 +249,89 @@ Forms show field errors from the `errors` map of `422` responses.
 - Validate and authorize every input.
 - Mass assignment limited with `$fillable` on models.
 
-## 7. Deployment (future)
+## 7. Deployment
 
-- Backend: PHP-FPM + Nginx on a VPS or a container. MySQL on the same host or a managed service.
-- `php artisan migrate --force` on release.
-- Mobile: Android APK/AAB and iOS build with the production API URL.
+### 7.1 Container Image
+
+The repo has a `Dockerfile` (multi-stage). It works on Render and on any Docker host.
+
+- Build stage: `serversideup/php:8.5-cli` with Composer 2. `composer install --no-dev --optimize-autoloader` installs production dependencies. PHP 8.5 is used because packages in `composer.lock` need PHP 8.4.1 or newer.
+- Runtime stage: `serversideup/php:8.5-fpm-nginx` (NGINX + PHP-FPM, runs as `www-data`). The image listens on `0.0.0.0` and uses `/var/www/html/public` as the web root.
+- `.dockerignore` keeps `.env`, `vendor`, `node_modules`, tests and docs out of the image.
+
+### 7.2 Port and Health Check
+
+- Render sets `PORT` (default `10000`) and sends HTTP traffic to it.
+- `docker/render-entrypoint.sh` copies `PORT` into `NGINX_HTTP_PORT`, then starts the image. Without `PORT`, NGINX uses `8080`.
+- Health check path: `/up` (Laravel health route). It returns `200` and is not in the API envelope.
+
+### 7.3 Startup Tasks
+
+`AUTORUN_ENABLED=true` and `PHP_OPCACHE_ENABLE=1` in the image. On each container start it:
+
+1. Runs `php artisan storage:link`.
+2. Waits up to 30 seconds for the database, then runs `php artisan migrate --force`.
+3. Runs `php artisan optimize` (config, routes, views, events).
+
+A failed step stops the container before it serves traffic. The step shows in the logs. Do not run the seeder in production.
+
+### 7.4 Trusted Proxies
+
+Render terminates TLS and forwards requests over HTTP with `X-Forwarded-For`.
+`bootstrap/app.php` calls `$middleware->trustProxies(at: '*')` so `$request->ip()` returns the real client IP. The auth rate limiter (10 per minute) then limits each client, not the proxy.
+Because all proxies are trusted, the service must stay behind a proxy you control and must not be exposed without one.
+
+### 7.5 Render Setup
+
+1. Push the repo to GitHub or GitLab.
+2. Create a Web Service: branch `task-api`, Language `Docker`, Dockerfile Path `./Dockerfile`, Health Check Path `/up`.
+3. Use the same region as the database.
+4. Set the environment variables below.
+
+Required environment variables:
+
+| Name | Value |
+|------|-------|
+| `APP_NAME` | `TaskFlow` |
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `APP_KEY` | output of `php artisan key:generate --show` |
+| `APP_URL` | `https://<service>.onrender.com` |
+| `DB_CONNECTION` | `mysql` |
+| `DB_HOST` | database host (internal host name on Render) |
+| `DB_PORT` | `3306` |
+| `DB_DATABASE` | `taskflow` |
+| `DB_USERNAME` | database user |
+| `DB_PASSWORD` | database password |
+| `LOG_CHANNEL` | `stderr` |
+| `CACHE_STORE` | `file` |
+| `QUEUE_CONNECTION` | `sync` |
+
+### 7.6 Database on Render
+
+Render has no managed MySQL. Two options:
+
+- Render MySQL template (`render-examples/mysql`): a private service with the official MySQL 8 image and a disk at `/var/lib/mysql`. It needs a paid plan. Only services in the same account and region can reach it.
+- External MySQL 8: use the public host and port, and allow Render's outbound addresses if the provider uses a firewall.
+
+### 7.7 Local Check of the Image
+
+```sh
+docker build -t taskflow-api .
+docker run --rm -p 10000:10000 \
+  -e PORT=10000 \
+  -e APP_ENV=production -e APP_DEBUG=false \
+  -e APP_KEY=base64:... \
+  -e DB_CONNECTION=mysql -e DB_HOST=host.docker.internal -e DB_PORT=3306 \
+  -e DB_DATABASE=taskflow -e DB_USERNAME=root -e DB_PASSWORD=root \
+  taskflow-api
+```
+
+Then open `http://127.0.0.1:10000/up`.
+
+### 7.8 Mobile
+
+- Android APK/AAB and iOS build with the production API URL.
 
 ## 8. Decisions and Open Questions
 
@@ -264,6 +342,8 @@ Decided:
 Decided during implementation:
 - Backend: keep the Laravel 13 skeleton, add the MySQL target settings, keep SQLite as the local default, and verify the MySQL 8 target in Docker.
 - Task completion: use `status` in `PATCH /tasks/{id}`. No separate complete endpoint.
+- Deployment: Docker image with `serversideup/php:8.5-fpm-nginx`, `PORT` mapped to NGINX, `AUTORUN_ENABLED=true` for migrations and caches, `/up` as the health check, and all proxies trusted for the real client IP.
+- `routes/web.php` uses `Route::view` instead of a closure, so `php artisan route:cache` works.
 
 Still open (Flutter phase):
 1. Codegen in Flutter: plain models or `freezed` + `json_serializable`?
